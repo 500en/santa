@@ -1,0 +1,905 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>サンタ動画メーカー＆背景透過ツール</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Zen Maru Gothic & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Zen Maru Gothic', 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    /* チェッカーボード背景（透過確認用） */
+    .checkerboard {
+      background-image: 
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%), 
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%), 
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #ffffff;
+    }
+    /* カスタムレンジスライダー */
+    input[type="range"] {
+      accent-color: #e11d48;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- ヘッダー -->
+  <header class="bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl" aria-hidden="true">🎅</span>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">サンタ動画メーカー＆背景透過ツール</h1>
+          <p class="text-rose-100 text-xs sm:text-sm">イラストの白背景を透過PNGにして、かんたんにアニメーション動画が作れます</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs bg-white/20 px-3 py-1.5 rounded-full backdrop-blur-sm">
+        <span>✨ ブラウザ完結・データ送信なし</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- 通知メッセージボックス（alertの代わり） -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 transition-opacity duration-300">
+      <span id="toastIcon">ℹ️</span>
+      <p id="toastMessage" class="text-sm font-medium"></p>
+    </div>
+
+    <!-- STEP 1: 画像アップロード -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="bg-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">STEP 1</span>
+        <h2 class="text-lg font-bold text-slate-800">イラスト画像をアップロード</h2>
+      </div>
+      
+      <div id="dropZone" class="border-2 border-dashed border-rose-300 bg-rose-50/50 hover:bg-rose-50 transition-colors rounded-2xl p-6 sm:p-8 text-center cursor-pointer flex flex-col items-center justify-center gap-3">
+        <input type="file" id="imageInput" accept="image/*" class="hidden">
+        <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-3xl shadow-inner">
+          🖼️
+        </div>
+        <div>
+          <p class="font-bold text-slate-700 text-base sm:text-lg">
+            色塗りしたサンタのイラストをここにドロップ
+          </p>
+          <p class="text-sm text-slate-500 mt-1">
+            または <span class="text-rose-600 font-bold underline">クリックしてファイルを選択</span>（PNG / JPG / WebP）
+          </p>
+        </div>
+        <p id="fileNameDisplay" class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full hidden"></p>
+      </div>
+    </section>
+
+    <!-- STEP 2: 背景透過 (透過PNG作成) -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+        <div class="flex items-center gap-2">
+          <span class="bg-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">STEP 2</span>
+          <h2 class="text-lg font-bold text-slate-800">背景を透過してPNGにする</h2>
+        </div>
+        <button id="downloadPngBtn" disabled class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all">
+          <span>⬇️</span> 透過PNGをダウンロード
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- コントロールパネル -->
+        <div class="lg:col-span-4 space-y-5 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-2">透過モード</label>
+            <div class="space-y-2">
+              <label class="flex items-start gap-2.5 p-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-rose-400 transition-colors">
+                <input type="radio" name="bgMode" value="flood" checked class="mt-1 accent-rose-600">
+                <div>
+                  <span class="block text-sm font-bold text-slate-800">外側から透過（フラッドフィル）</span>
+                  <span class="block text-xs text-slate-500">サンタの帽子の白いフワフワや服を残したまま、外側の白背景だけを消します（おすすめ）</span>
+                </div>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-rose-400 transition-colors">
+                <input type="radio" name="bgMode" value="global" class="mt-1 accent-rose-600">
+                <div>
+                  <span class="block text-sm font-bold text-slate-800">全体の白を透過</span>
+                  <span class="block text-xs text-slate-500">画像全体から白い部分をまとめて透過します</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label for="thresholdSlider" class="text-sm font-bold text-slate-700">しきい値（白さの判定）</label>
+              <span id="thresholdVal" class="text-xs font-mono bg-white px-2 py-0.5 rounded border border-slate-200">35</span>
+            </div>
+            <input type="range" id="thresholdSlider" min="5" max="150" value="35" class="w-full cursor-pointer">
+            <p class="text-[11px] text-slate-500 mt-1">※上げるほど薄いグレーや影も消えます</p>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label for="featherSlider" class="text-sm font-bold text-slate-700">エッジのぼかし（なじませ）</label>
+              <span id="featherVal" class="text-xs font-mono bg-white px-2 py-0.5 rounded border border-slate-200">1</span>
+            </div>
+            <input type="range" id="featherSlider" min="0" max="5" value="1" class="w-full cursor-pointer">
+            <p class="text-[11px] text-slate-500 mt-1">※フチのギザギザを滑らかにします</p>
+          </div>
+
+          <button id="reprocessBtn" disabled class="w-full py-2 px-4 bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-50 rounded-xl text-sm font-bold text-slate-700 transition-colors">
+            🔄 透過処理を再実行
+          </button>
+        </div>
+
+        <!-- プレビュー比較（元画像 / 透過後） -->
+        <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="flex flex-col">
+            <span class="text-xs font-bold text-slate-500 mb-1.5 ml-1">元の画像</span>
+            <div class="aspect-square rounded-xl border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center relative">
+              <canvas id="originalCanvas" class="max-w-full max-h-full object-contain"></canvas>
+              <p id="origPlaceholder" class="text-xs text-slate-400 px-4 text-center">画像がまだ読み込まれていません</p>
+            </div>
+          </div>
+          <div class="flex flex-col">
+            <span class="text-xs font-bold text-emerald-600 mb-1.5 ml-1">透過結果（市松模様が透明部分）</span>
+            <div class="aspect-square rounded-xl border border-slate-200 checkerboard overflow-hidden flex items-center justify-center relative">
+              <canvas id="transparentCanvas" class="max-w-full max-h-full object-contain"></canvas>
+              <p id="transPlaceholder" class="text-xs text-slate-500 bg-white/80 px-3 py-1.5 rounded-lg text-center">画像をアップロードすると自動透過されます</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: 動画・アニメーション作成 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+        <div class="flex items-center gap-2">
+          <span class="bg-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">STEP 3</span>
+          <h2 class="text-lg font-bold text-slate-800">動画・アニメーションを作成</h2>
+        </div>
+        <div class="text-xs text-slate-500">プレビューで確認して「動画を作成・ダウンロード」を押してください</div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 設定パネル -->
+        <div class="lg:col-span-4 space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
+          
+          <!-- アニメーション種類 -->
+          <div>
+            <label for="animPreset" class="block text-sm font-bold text-slate-700 mb-1">アニメーションの動き</label>
+            <select id="animPreset" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-500">
+              <option value="runBounce">🏃 走る（ぴょこぴょこ）</option>
+              <option value="slideRL">⬅️ 右から左へ移動</option>
+              <option value="slideLR">➡️ 左から右へ移動</option>
+              <option value="float">☁️ ふわふわ浮く</option>
+              <option value="jump">🦘 ジャンプ</option>
+              <option value="zoom">🔍 ズーム（拡大・縮小）</option>
+            </select>
+          </div>
+
+          <!-- 背景設定 -->
+          <div>
+            <label for="bgPreset" class="block text-sm font-bold text-slate-700 mb-1">背景</label>
+            <select id="bgPreset" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-500">
+              <option value="christmasNight">🌌 クリスマスの夜（雪が降る）</option>
+              <option value="solid">🎨 単色（色選択可）</option>
+              <option value="greenScreen">🟩 グリーンバック (#00ff00)</option>
+            </select>
+            <div id="solidColorWrapper" class="hidden mt-2 flex items-center gap-2">
+              <label for="solidColorPicker" class="text-xs text-slate-600">背景色:</label>
+              <input type="color" id="solidColorPicker" value="#1e293b" class="h-8 w-14 rounded cursor-pointer border border-slate-300">
+            </div>
+          </div>
+
+          <!-- テキストオーバーレイ -->
+          <div class="pt-2 border-t border-slate-200 space-y-2">
+            <label for="overlayText" class="block text-sm font-bold text-slate-700">テキスト（任意）</label>
+            <input type="text" id="overlayText" value="Merry Christmas!" placeholder="例: Merry Christmas!" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="textColor" class="block text-xs text-slate-500 mb-0.5">文字色</label>
+                <input type="color" id="textColor" value="#ffffff" class="w-full h-8 rounded cursor-pointer border border-slate-300">
+              </div>
+              <div>
+                <label for="textPos" class="block text-xs text-slate-500 mb-0.5">文字の位置</label>
+                <select id="textPos" class="w-full h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs">
+                  <option value="top">上部</option>
+                  <option value="bottom" selected>下部</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- サイズ・比率・速度・長さ -->
+          <div class="pt-2 border-t border-slate-200 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="aspectRatio" class="block text-xs font-bold text-slate-700 mb-1">画面比率</label>
+                <select id="aspectRatio" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium">
+                  <option value="16:9">16:9（横長）</option>
+                  <option value="1:1">1:1（正方形）</option>
+                  <option value="9:16">9:16（縦長/リール）</option>
+                </select>
+              </div>
+              <div>
+                <label for="durationInput" class="block text-xs font-bold text-slate-700 mb-1">動画の長さ（秒）</label>
+                <input type="number" id="durationInput" min="1" max="30" value="5" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium">
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <label for="speedSlider" class="font-bold text-slate-700">アニメーション速度</label>
+                <span id="speedVal" class="font-mono">1.0x</span>
+              </div>
+              <input type="range" id="speedSlider" min="0.3" max="3.0" step="0.1" value="1.0" class="w-full">
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <label for="scaleSlider" class="font-bold text-slate-700">キャラクターの大きさ</label>
+                <span id="scaleVal" class="font-mono">70%</span>
+              </div>
+              <input type="range" id="scaleSlider" min="20" max="150" step="5" value="70" class="w-full">
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 動画キャンバス＆操作ボタン -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+          <div class="w-full bg-slate-900 rounded-2xl p-3 sm:p-4 flex items-center justify-center shadow-inner overflow-hidden" style="min-height: 360px;">
+            <canvas id="videoCanvas" class="max-w-full max-h-[500px] rounded-lg shadow-lg bg-black"></canvas>
+          </div>
+
+          <!-- 再生・録画コントロール -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div class="flex items-center gap-2">
+              <button id="playPauseBtn" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold rounded-xl transition-colors flex items-center gap-1.5">
+                <span id="playPauseIcon">⏸️</span> <span id="playPauseText">一時停止</span>
+              </button>
+              <button id="resetPreviewBtn" class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-bold rounded-xl transition-colors">
+                ↺ 最初から
+              </button>
+            </div>
+
+            <button id="recordBtn" class="flex-1 sm:flex-none px-6 py-2.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+              <span>🎬</span> <span id="recordBtnText">動画を作成・ダウンロード</span>
+            </button>
+          </div>
+
+          <!-- 録画進捗バー -->
+          <div id="progressContainer" class="hidden space-y-1.5 bg-rose-50 border border-rose-200 p-3 rounded-xl">
+            <div class="flex justify-between text-xs font-bold text-rose-700">
+              <span>動画を書き出し中です...（タブを閉じずにお待ちください）</span>
+              <span id="progressPercent">0%</span>
+            </div>
+            <div class="w-full bg-rose-200 rounded-full h-2.5 overflow-hidden">
+              <div id="progressBar" class="bg-rose-600 h-2.5 rounded-full transition-all duration-100" style="width: 0%"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="text-center py-6 text-xs text-slate-400">
+    <p>サンタ動画メーカー＆背景透過ツール — すべての画像・動画処理はお使いのブラウザ内で行われます。</p>
+  </footer>
+
+  <script>
+    // ==============================
+    // 状態管理 & DOM要素
+    // ==============================
+    const dropZone = document.getElementById('dropZone');
+    const imageInput = document.getElementById('imageInput');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+
+    const origCanvas = document.getElementById('originalCanvas');
+    const origCtx = origCanvas.getContext('2d', { willReadFrequently: true });
+    const transCanvas = document.getElementById('transparentCanvas');
+    const transCtx = transCanvas.getContext('2d', { willReadFrequently: true });
+
+    const origPlaceholder = document.getElementById('origPlaceholder');
+    const transPlaceholder = document.getElementById('transPlaceholder');
+
+    const thresholdSlider = document.getElementById('thresholdSlider');
+    const thresholdVal = document.getElementById('thresholdVal');
+    const featherSlider = document.getElementById('featherSlider');
+    const featherVal = document.getElementById('featherVal');
+    const reprocessBtn = document.getElementById('reprocessBtn');
+    const downloadPngBtn = document.getElementById('downloadPngBtn');
+
+    // 動画関連
+    const videoCanvas = document.getElementById('videoCanvas');
+    const videoCtx = videoCanvas.getContext('2d');
+    const animPreset = document.getElementById('animPreset');
+    const bgPreset = document.getElementById('bgPreset');
+    const solidColorWrapper = document.getElementById('solidColorWrapper');
+    const solidColorPicker = document.getElementById('solidColorPicker');
+    const overlayText = document.getElementById('overlayText');
+    const textColor = document.getElementById('textColor');
+    const textPos = document.getElementById('textPos');
+    const aspectRatio = document.getElementById('aspectRatio');
+    const durationInput = document.getElementById('durationInput');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedVal = document.getElementById('speedVal');
+    const scaleSlider = document.getElementById('scaleSlider');
+    const scaleVal = document.getElementById('scaleVal');
+
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playPauseIcon = document.getElementById('playPauseIcon');
+    const playPauseText = document.getElementById('playPauseText');
+    const resetPreviewBtn = document.getElementById('resetPreviewBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const recordBtnText = document.getElementById('recordBtnText');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressBar = document.getElementById('progressBar');
+    const progressPercent = document.getElementById('progressPercent');
+
+    let sourceImage = null;
+    let isPlaying = true;
+    let isRecording = false;
+    let animStartTime = performance.now();
+    let elapsedPaused = 0;
+    let pauseStartTime = 0;
+    let snowParticles = [];
+
+    // トースト通知（alert代替）
+    let toastTimer = null;
+    function showToast(message, icon = '✨') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = message;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('hidden', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+        setTimeout(() => toast.classList.add('hidden'), 300);
+      }, 3500);
+    }
+
+    // ==============================
+    // 1. 画像アップロード処理
+    // ==============================
+    dropZone.addEventListener('click', () => imageInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-rose-500', 'bg-rose-100/60');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-rose-500', 'bg-rose-100/60');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-rose-500', 'bg-rose-100/60');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) {
+        loadImageFile(file);
+      } else {
+        showToast('画像ファイル（PNG / JPG / WebP）を選択してください', '⚠️');
+      }
+    });
+
+    imageInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) loadImageFile(file);
+    });
+
+    function loadImageFile(file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          sourceImage = img;
+          fileNameDisplay.textContent = `読み込み済み: ${file.name} (${img.width}×${img.height})`;
+          fileNameDisplay.classList.remove('hidden');
+
+          // 最大1200pxにリサイズしてメモリと速度を最適化
+          const maxDim = 1200;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+
+          origCanvas.width = w;
+          origCanvas.height = h;
+          transCanvas.width = w;
+          transCanvas.height = h;
+
+          origCtx.clearRect(0, 0, w, h);
+          origCtx.drawImage(img, 0, 0, w, h);
+
+          origPlaceholder.classList.add('hidden');
+          transPlaceholder.classList.add('hidden');
+          reprocessBtn.disabled = false;
+          downloadPngBtn.disabled = false;
+
+          processTransparency();
+          showToast('画像を読み込み、背景を透過しました！', '🎉');
+        };
+        img.onerror = () => showToast('画像の読み込みに失敗しました', '❌');
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ==============================
+    // 2. 背景透過（フラッドフィル＆全体透過）
+    // ==============================
+    function getBgMode() {
+      return document.querySelector('input[name="bgMode"]:checked').value;
+    }
+
+    function processTransparency() {
+      if (!sourceImage) return;
+      const w = origCanvas.width;
+      const h = origCanvas.height;
+      const srcData = origCtx.getImageData(0, 0, w, h);
+      const data = new Uint8ClampedArray(srcData.data);
+      const threshold = parseInt(thresholdSlider.value, 10);
+      const feather = parseInt(featherSlider.value, 10);
+      const mode = getBgMode();
+
+      // 基準色（白: 255, 255, 255）との色距離を判定
+      const isBgColor = (idx) => {
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const a = data[idx + 3];
+        if (a < 10) return true;
+        const dr = 255 - r;
+        const dg = 255 - g;
+        const db = 255 - b;
+        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+        return dist <= threshold;
+      };
+
+      const totalPixels = w * h;
+      const bgMask = new Uint8Array(totalPixels); // 1 = 透過対象
+
+      if (mode === 'flood') {
+        // 外周のピクセルを起点としたBFSフラッドフィル
+        const queue = new Int32Array(totalPixels);
+        let head = 0;
+        let tail = 0;
+        const visited = new Uint8Array(totalPixels);
+
+        const pushIfBg = (x, y) => {
+          const p = y * w + x;
+          if (!visited[p]) {
+            visited[p] = 1;
+            if (isBgColor(p * 4)) {
+              bgMask[p] = 1;
+              queue[tail++] = p;
+            }
+          }
+        };
+
+        for (let x = 0; x < w; x++) {
+          pushIfBg(x, 0);
+          pushIfBg(x, h - 1);
+        }
+        for (let y = 0; y < h; y++) {
+          pushIfBg(0, y);
+          pushIfBg(w - 1, y);
+        }
+
+        while (head < tail) {
+          const p = queue[head++];
+          const x = p % w;
+          const y = (p / w) | 0;
+
+          if (x > 0) pushIfBg(x - 1, y);
+          if (x < w - 1) pushIfBg(x + 1, y);
+          if (y > 0) pushIfBg(x, y - 1);
+          if (y < h - 1) pushIfBg(x, y + 1);
+        }
+      } else {
+        // 全体の白を透過
+        for (let p = 0; p < totalPixels; p++) {
+          if (isBgColor(p * 4)) {
+            bgMask[p] = 1;
+          }
+        }
+      }
+
+      // アルファ値適用
+      for (let p = 0; p < totalPixels; p++) {
+        if (bgMask[p] === 1) {
+          data[p * 4 + 3] = 0;
+        }
+      }
+
+      // 簡易エッジぼかし（フェザー）
+      if (feather > 0) {
+        const tempAlpha = new Uint8ClampedArray(totalPixels);
+        for (let p = 0; p < totalPixels; p++) tempAlpha[p] = data[p * 4 + 3];
+
+        for (let y = feather; y < h - feather; y++) {
+          for (let x = feather; x < w - feather; x++) {
+            const p = y * w + x;
+            // 境界付近のピクセルだけ滑らかにする
+            if (tempAlpha[p] > 0) {
+              let transparentNeighbors = 0;
+              let count = 0;
+              for (let dy = -feather; dy <= feather; dy++) {
+                for (let dx = -feather; dx <= feather; dx++) {
+                  const np = (y + dy) * w + (x + dx);
+                  if (tempAlpha[np] === 0) transparentNeighbors++;
+                  count++;
+                }
+              }
+              if (transparentNeighbors > 0) {
+                const factor = 1 - (transparentNeighbors / count) * 0.85;
+                data[p * 4 + 3] = Math.round(tempAlpha[p] * Math.max(0, factor));
+              }
+            }
+          }
+        }
+      }
+
+      const outImgData = new ImageData(data, w, h);
+      transCtx.putImageData(outImgData, 0, 0);
+    }
+
+    // 透過コントロールイベント
+    thresholdSlider.addEventListener('input', () => {
+      thresholdVal.textContent = thresholdSlider.value;
+    });
+    thresholdSlider.addEventListener('change', processTransparency);
+
+    featherSlider.addEventListener('input', () => {
+      featherVal.textContent = featherSlider.value;
+    });
+    featherSlider.addEventListener('change', processTransparency);
+
+    document.querySelectorAll('input[name="bgMode"]').forEach(radio => {
+      radio.addEventListener('change', processTransparency);
+    });
+
+    reprocessBtn.addEventListener('click', () => {
+      processTransparency();
+      showToast('透過処理を更新しました', '✨');
+    });
+
+    downloadPngBtn.addEventListener('click', () => {
+      if (!sourceImage) return;
+      const link = document.createElement('a');
+      link.download = 'santa_transparent.png';
+      link.href = transCanvas.toDataURL('image/png');
+      link.click();
+      showToast('透過PNGをダウンロードしました！', '⬇️');
+    });
+
+    // ==============================
+    // 3. 動画キャンバス設定・雪パーティクル
+    // ==============================
+    function updateCanvasResolution() {
+      const ratio = aspectRatio.value;
+      if (ratio === '16:9') {
+        videoCanvas.width = 1280;
+        videoCanvas.height = 720;
+      } else if (ratio === '1:1') {
+        videoCanvas.width = 1080;
+        videoCanvas.height = 1080;
+      } else {
+        videoCanvas.width = 720;
+        videoCanvas.height = 1280;
+      }
+      initSnow();
+    }
+
+    function initSnow() {
+      snowParticles = [];
+      const count = 90;
+      for (let i = 0; i < count; i++) {
+        snowParticles.push({
+          x: Math.random() * videoCanvas.width,
+          y: Math.random() * videoCanvas.height,
+          r: Math.random() * 4 + 1.5,
+          speedY: Math.random() * 1.5 + 0.8,
+          speedX: (Math.random() - 0.5) * 0.8,
+          alpha: Math.random() * 0.6 + 0.3
+        });
+      }
+    }
+
+    aspectRatio.addEventListener('change', updateCanvasResolution);
+    bgPreset.addEventListener('change', () => {
+      solidColorWrapper.classList.toggle('hidden', bgPreset.value !== 'solid');
+    });
+    speedSlider.addEventListener('input', () => {
+      speedVal.textContent = parseFloat(speedSlider.value).toFixed(1) + 'x';
+    });
+    scaleSlider.addEventListener('input', () => {
+      scaleVal.textContent = scaleSlider.value + '%';
+    });
+
+    // 初期キャンバスサイズ
+    updateCanvasResolution();
+
+    // ==============================
+    // 4. アニメーション描画ループ
+    // ==============================
+    function drawFrame(now) {
+      let elapsedSec = 0;
+      if (isPlaying || isRecording) {
+        elapsedSec = (now - animStartTime) / 1000;
+      } else {
+        elapsedSec = elapsedPaused;
+      }
+
+      const w = videoCanvas.width;
+      const h = videoCanvas.height;
+      const speed = parseFloat(speedSlider.value);
+      const t = elapsedSec * speed;
+
+      // 背景描画
+      const bg = bgPreset.value;
+      if (bg === 'christmasNight') {
+        const grad = videoCtx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(0.65, '#1e3a5f');
+        grad.addColorStop(1, '#1e293b');
+        videoCtx.fillStyle = grad;
+        videoCtx.fillRect(0, 0, w, h);
+
+        // 下部にうっすら雪の地面
+        videoCtx.fillStyle = '#e2e8f0';
+        videoCtx.beginPath();
+        videoCtx.ellipse(w / 2, h * 1.02, w * 0.65, h * 0.14, 0, 0, Math.PI * 2);
+        videoCtx.fill();
+
+        // 雪アニメーション
+        videoCtx.fillStyle = '#ffffff';
+        for (const p of snowParticles) {
+          if (isPlaying || isRecording) {
+            p.y += p.speedY * speed;
+            p.x += p.speedX * speed + Math.sin(t + p.r) * 0.3;
+            if (p.y > h) { p.y = -10; p.x = Math.random() * w; }
+            if (p.x > w) p.x = 0;
+            if (p.x < 0) p.x = w;
+          }
+          videoCtx.globalAlpha = p.alpha;
+          videoCtx.beginPath();
+          videoCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          videoCtx.fill();
+        }
+        videoCtx.globalAlpha = 1;
+      } else if (bg === 'greenScreen') {
+        videoCtx.fillStyle = '#00ff00';
+        videoCtx.fillRect(0, 0, w, h);
+      } else {
+        videoCtx.fillStyle = solidColorPicker.value;
+        videoCtx.fillRect(0, 0, w, h);
+      }
+
+      // キャラクター描画（透過画像がある場合）
+      if (sourceImage && transCanvas.width > 0) {
+        const scalePercent = parseInt(scaleSlider.value, 10) / 100;
+        const baseSize = Math.min(w, h) * 0.72 * scalePercent;
+        const imgAspect = transCanvas.width / transCanvas.height;
+        let drawW = baseSize;
+        let drawH = baseSize / imgAspect;
+        if (imgAspect < 1) {
+          drawH = baseSize;
+          drawW = baseSize * imgAspect;
+        }
+
+        let posX = w / 2;
+        let posY = h / 2;
+        let rot = 0;
+        let scaleX = 1;
+        let scaleY = 1;
+
+        const anim = animPreset.value;
+        if (anim === 'runBounce') {
+          // ぴょこぴょこ走る
+          posY += -Math.abs(Math.sin(t * 7)) * (h * 0.08);
+          rot = Math.sin(t * 7) * 0.08;
+        } else if (anim === 'slideRL') {
+          // 右から左へ
+          const cycle = (t * 0.35) % 1;
+          posX = w + drawW / 2 - cycle * (w + drawW);
+          posY += -Math.abs(Math.sin(t * 8)) * (h * 0.04);
+        } else if (anim === 'slideLR') {
+          // 左から右へ（左右反転）
+          const cycle = (t * 0.35) % 1;
+          posX = -drawW / 2 + cycle * (w + drawW);
+          posY += -Math.abs(Math.sin(t * 8)) * (h * 0.04);
+          scaleX = -1;
+        } else if (anim === 'float') {
+          // ふわふわ浮く
+          posY += Math.sin(t * 2.5) * (h * 0.05);
+          rot = Math.sin(t * 1.5) * 0.05;
+        } else if (anim === 'jump') {
+          // ジャンプ
+          const j = Math.abs(Math.sin(t * 3.5));
+          posY += -Math.pow(j, 1.5) * (h * 0.22);
+          scaleY = 1 + (j > 0.2 ? 0.06 : -0.06);
+          scaleX = 1 / scaleY;
+        } else if (anim === 'zoom') {
+          // ズーム
+          const z = 1 + Math.sin(t * 3) * 0.18;
+          scaleX = z;
+          scaleY = z;
+        }
+
+        videoCtx.save();
+        videoCtx.translate(posX, posY);
+        videoCtx.rotate(rot);
+        videoCtx.scale(scaleX, scaleY);
+        videoCtx.drawImage(transCanvas, -drawW / 2, -drawH / 2, drawW, drawH);
+        videoCtx.restore();
+      } else {
+        // 画像未アップロード時のガイド
+        videoCtx.fillStyle = bg === 'greenScreen' ? '#000000' : 'rgba(255,255,255,0.85)';
+        videoCtx.font = `bold ${Math.round(Math.min(w, h) * 0.045)}px "Zen Maru Gothic", sans-serif`;
+        videoCtx.textAlign = 'center';
+        videoCtx.textBaseline = 'middle';
+        videoCtx.fillText('STEP 1 でイラストをアップロードしてください 🎅', w / 2, h / 2);
+      }
+
+      // テキストオーバーレイ
+      const text = overlayText.value.trim();
+      if (text) {
+        const fontSize = Math.round(Math.min(w, h) * 0.075);
+        videoCtx.font = `bold ${fontSize}px "Zen Maru Gothic", "Inter", sans-serif`;
+        videoCtx.textAlign = 'center';
+        videoCtx.textBaseline = 'middle';
+        const textY = textPos.value === 'top' ? h * 0.12 : h * 0.88;
+
+        // 見やすくする影
+        videoCtx.shadowColor = 'rgba(0,0,0,0.6)';
+        videoCtx.shadowBlur = 12;
+        videoCtx.shadowOffsetX = 0;
+        videoCtx.shadowOffsetY = 3;
+        videoCtx.fillStyle = textColor.value;
+        videoCtx.fillText(text, w / 2, textY);
+        videoCtx.shadowColor = 'transparent';
+      }
+
+      requestAnimationFrame(drawFrame);
+    }
+
+    requestAnimationFrame(drawFrame);
+
+    // 再生 / 一時停止
+    playPauseBtn.addEventListener('click', () => {
+      if (isPlaying) {
+        isPlaying = false;
+        elapsedPaused = (performance.now() - animStartTime) / 1000;
+        pauseStartTime = performance.now();
+        playPauseIcon.textContent = '▶️';
+        playPauseText.textContent = '再生';
+      } else {
+        isPlaying = true;
+        animStartTime += (performance.now() - pauseStartTime);
+        playPauseIcon.textContent = '⏸️';
+        playPauseText.textContent = '一時停止';
+      }
+    });
+
+    resetPreviewBtn.addEventListener('click', () => {
+      animStartTime = performance.now();
+      elapsedPaused = 0;
+    });
+
+    // ==============================
+    // 5. 動画の録画・ダウンロード (MediaRecorder)
+    // ==============================
+    recordBtn.addEventListener('click', () => {
+      if (!sourceImage) {
+        showToast('先にSTEP 1でイラストをアップロードしてください', '⚠️');
+        return;
+      }
+      if (isRecording) return;
+
+      const durationSec = Math.max(1, Math.min(30, parseFloat(durationInput.value) || 5));
+
+      // サポートされているMIMEタイプを確認
+      const mimeTypes = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+        'video/mp4'
+      ];
+      let selectedMime = '';
+      for (const mime of mimeTypes) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(mime)) {
+          selectedMime = mime;
+          break;
+        }
+      }
+
+      if (!selectedMime) {
+        showToast('お使いのブラウザは動画書き出し（MediaRecorder）に対応していません', '❌');
+        return;
+      }
+
+      isRecording = true;
+      isPlaying = true;
+      playPauseIcon.textContent = '⏸️';
+      playPauseText.textContent = '一時停止';
+      recordBtn.disabled = true;
+      recordBtnText.textContent = '書き出し中...';
+      progressContainer.classList.remove('hidden');
+      progressBar.style.width = '0%';
+      progressPercent.textContent = '0%';
+
+      // アニメーションを最初から開始
+      animStartTime = performance.now();
+
+      const stream = videoCanvas.captureStream(30); // 30fps
+      const recorder = new MediaRecorder(stream, {
+        mimeType: selectedMime,
+        videoBitsPerSecond: 4000000 // 4Mbpsで綺麗に
+      });
+
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = () => {
+        const ext = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: selectedMime });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `santa_movie.${ext}`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        isRecording = false;
+        recordBtn.disabled = false;
+        recordBtnText.textContent = '動画を作成・ダウンロード';
+        progressBar.style.width = '100%';
+        progressPercent.textContent = '100%';
+        setTimeout(() => progressContainer.classList.add('hidden'), 1500);
+        showToast(`動画（.${ext}）をダウンロードしました！`, '🎬');
+      };
+
+      recorder.start();
+
+      // 進捗更新タイマー
+      const startTime = performance.now();
+      const progressTimer = setInterval(() => {
+        const elapsed = (performance.now() - startTime) / 1000;
+        const pct = Math.min(100, Math.round((elapsed / durationSec) * 100));
+        progressBar.style.width = pct + '%';
+        progressPercent.textContent = pct + '%';
+
+        if (elapsed >= durationSec) {
+          clearInterval(progressTimer);
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          }
+        }
+      }, 100);
+    });
+  </script>
+</body>
+</html>
+```
